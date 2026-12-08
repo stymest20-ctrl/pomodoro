@@ -1,0 +1,49 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install and Sync Capacitor
+        run: |
+          npm install
+          npx cap add android
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          cp -rf app-icons/res/* android/app/src/main/res/
+          npx cap sync android
+
+      - name: Build Unsigned Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Sign APK
+        run: |
+          keytool -genkey -v -keystore release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias pomodoro -storepass pomodoro123 -keypass pomodoro123 -dname "CN=Pomodoro, OU=Dev, O=Dev, L=City, S=State, C=RU"
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          $BUILD_TOOLS/zipalign -v -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release-key.jks --ks-pass pass:pomodoro123 --key-pass pass:pomodoro123 --ks-key-alias pomodoro --out pomodoro-release.apk app-aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pomodoro-release
+          path: |
+            pomodoro-release.apk
+            release-key.jks
