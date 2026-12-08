@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Помодоро</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #ef4444;
+    --accent-soft: rgba(239, 68, 68, 0.15);
+    --border: #334155;
+  }
+  [data-mode="short"] { --accent: #10b981; --accent-soft: rgba(16, 185, 129, 0.15); }
+  [data-mode="long"] { --accent: #3b82f6; --accent-soft: rgba(59, 130, 246, 0.15); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .container { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 18px; padding-top: 12px; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  .title { font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .badge { background: var(--card); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 13px; color: var(--muted); }
+  .badge strong { color: var(--text); }
+  .icon-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    width: 38px; height: 38px; border-radius: 12px; font-size: 18px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--card); padding: 5px; border-radius: 14px; }
+  .tab {
+    background: transparent; border: none; color: var(--muted); padding: 10px 4px;
+    border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s;
+  }
+  .tab.active { background: var(--accent-soft); color: var(--accent); }
+  .timer-card {
+    background: var(--card); border-radius: 24px; padding: 28px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 22px;
+  }
+  .ring-wrap { position: relative; width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; }
+  svg { transform: rotate(-90deg); width: 220px; height: 220px; }
+  .ring-bg { fill: none; stroke: var(--bg); stroke-width: 10; }
+  .ring-fg { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.4s linear, stroke 0.3s; }
+  .time-display { position: absolute; text-align: center; }
+  .time-text { font-size: 52px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .active-task-label { font-size: 13px; color: var(--muted); margin-top: 4px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .controls { display: flex; align-items: center; gap: 14px; width: 100%; justify-content: center; }
+  .btn-main {
+    background: var(--accent); color: #fff; border: none; border-radius: 16px;
+    padding: 15px 40px; font-size: 17px; font-weight: 700; cursor: pointer; min-width: 150px;
+  }
+  .btn-sec {
+    background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 14px; width: 48px; height: 48px; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tasks-card { background: var(--card); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .tasks-header { font-size: 15px; font-weight: 600; color: var(--muted); }
+  .task-form { display: flex; gap: 8px; }
+  .task-input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 11px 14px; font-size: 14px; outline: none; user-select: text;
+  }
+  .task-add {
+    background: var(--accent); color: #fff; border: none; border-radius: 12px;
+    padding: 0 16px; font-size: 20px; font-weight: 700; cursor: pointer;
+  }
+  .task-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+  .task-item {
+    display: flex; align-items: center; gap: 10px; background: var(--bg);
+    padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; cursor: pointer;
+  }
+  .task-item.selected { border-color: var(--accent); }
+  .task-check {
+    width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--muted);
+    display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0;
+  }
+  .task-item.done .task-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .task-text { flex: 1; font-size: 14px; word-break: break-word; }
+  .task-item.done .task-text { text-decoration: line-through; color: var(--muted); }
+  .task-del { background: none; border: none; color: var(--muted); font-size: 18px; padding: 4px; cursor: pointer; }
+  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 10px 0; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--card); border-radius: 20px; padding: 20px; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+  .modal h3 { margin: 0; font-size: 18px; }
+  .field { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .field input[type="number"] {
+    width: 72px; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 8px; text-align: center; font-size: 15px; user-select: text;
+  }
+  .field input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 6px; }
+  .modal-actions button { flex: 1; padding: 12px; border-radius: 12px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .btn-cancel { background: var(--bg); color: var(--muted); }
+  .btn-save { background: var(--accent); color: #fff; }
+</style>
+</head>
+<body data-mode="work">
+<div class="container">
+  <header>
+    <div class="title">Помодоро</div>
+    <div class="header-right">
+      <div class="badge">Сегодня: <strong id="todayCount">0</strong></div>
+      <button class="icon-btn" id="openSettings">⚙</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="work">Фокус</button>
+    <button class="tab" data-tab="short">Перерыв</button>
+    <button class="tab" data-tab="long">Отдых</button>
+  </div>
+
+  <div class="timer-card">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 220 220">
+        <circle class="ring-bg" cx="110" cy="110" r="98"></circle>
+        <circle class="ring-fg" id="ring" cx="110" cy="110" r="98"></circle>
+      </svg>
+      <div class="time-display">
+        <div class="time-text" id="timeText">25:00</div>
+        <div class="active-task-label" id="activeTaskLabel">Без задачи</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-sec" id="resetBtn">↺</button>
+      <button class="btn-main" id="toggleBtn">Старт</button>
+      <button class="btn-sec" id="skipBtn">⏭</button>
+    </div>
+  </div>
+
+  <div class="tasks-card">
+    <div class="tasks-header">Задачи</div>
+    <form class="task-form" id="taskForm">
+      <input class="task-input" id="taskInput" placeholder="Над чем работаем?" maxlength="80">
+      <button class="task-add" type="submit">+</button>
+    </form>
+    <div class="task-list" id="taskList"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h3>Настройки</h3>
+    <div class="field"><label>Фокус (мин)</label><input type="number" id="setWork" min="1" max="120"></div>
+    <div class="field"><label>Короткий перерыв (мин)</label><input type="number" id="setShort" min="1" max="60"></div>
+    <div class="field"><label>Длинный отдых (мин)</label><input type="number" id="setLong" min="1" max="60"></div>
+    <div class="field"><label>Звук по завершении</label><input type="checkbox" id="setSound"></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="closeSettings">Отмена</button>
+      <button class="btn-save" id="saveSettings">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CIRC = 2 * Math.PI * 98;
+const ring = document.getElementById('ring');
+ring.style.strokeDasharray = CIRC;
+
+let settings = JSON.parse(localStorage.getItem('pomo_settings') || 'null') || { work: 25, short: 5, long: 15, sound: true };
+let tasks = JSON.parse(localStorage.getItem('pomo_tasks') || '[]');
+let selectedTaskId = localStorage.getItem('pomo_selected') || null;
+
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getTodayStats() {
+  const data = JSON.parse(localStorage.getItem('pomo_stats') || '{}');
+  return data[getTodayKey()] || 0;
+}
+
+function incTodayStats() {
+  const data = JSON.parse(localStorage.getItem('pomo_stats') || '{}');
+  const key = getTodayKey();
+  data[key] = (data[key] || 0) + 1;
+  localStorage.setItem('pomo_stats', JSON.stringify(data));
+  document.getElementById('todayCount').textContent = data[key];
+}
+
+let mode = 'work';
+let totalSeconds = settings.work * 60;
+let remainingSeconds = totalSeconds;
+let running = false;
+let endTime = 0;
+let timerId = null;
+let sessionsCompleted = 0;
+
+function playBeep() {
+  if (!settings.sound) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.16);
+      osc.stop(ctx.currentTime + i * 0.16 + 0.35);
+    });
+  } catch (e) {}
+}
+
+function updateUI() {
+  const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, '0');
+  const secs = String(remainingSeconds % 60).padStart(2, '0');
+  document.getElementById('timeText').textContent = `${mins}:${secs}`;
+  const progress = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+  ring.style.strokeDashoffset = CIRC * (1 - progress);
+  document.getElementById('toggleBtn').textContent = running ? 'Пауза' : 'Старт';
+}
+
+function switchMode(newMode) {
+  stopTimer();
+  mode = newMode;
+  document.body.dataset.mode = mode;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === mode));
+  totalSeconds = settings[mode] * 60;
+  remainingSeconds = totalSeconds;
+  updateUI();
+}
+
+function stopTimer() {
+  running = false;
+  clearInterval(timerId);
+  timerId = null;
+  updateUI();
+}
+
+function completeSession() {
+  stopTimer();
+  playBeep();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (mode === 'work') {
+    incTodayStats();
+    sessionsCompleted++;
+    switchMode(sessionsCompleted % 4 === 0 ? 'long' : 'short');
+  } else {
+    switchMode('work');
+  }
+}
+
+function tick() {
+  remainingSeconds = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+  updateUI();
+  if (remainingSeconds <= 0) completeSession();
+}
+
+document.getElementById('toggleBtn').addEventListener('click', () => {
+  if (running) {
+    stopTimer();
+  } else {
+    running = true;
+    endTime = Date.now() + remainingSeconds * 1000;
+    timerId = setInterval(tick, 250);
+    updateUI();
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  stopTimer();
+  remainingSeconds = totalSeconds;
+  updateUI();
+});
+
+document.getElementById('skipBtn').addEventListener('click', () => {
+  completeSession();
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => switchMode(tab.dataset.tab));
+});
+
+function renderTasks() {
+  const list = document.getElementById('taskList');
+  list.innerHTML = '';
+  const activeTask = tasks.find(t => t.id === selectedTaskId);
+  document.getElementById('activeTaskLabel').textContent = activeTask ? activeTask.text : 'Без задачи';
+  if (!tasks.length) {
+    list.innerHTML = '<div class="empty">Список пуст — добавь первую задачу</div>';
+    return;
+  }
+  tasks.forEach(task => {
+    const el = document.createElement('div');
+    el.className = `task-item${task.done ? ' done' : ''}${task.id === selectedTaskId ? ' selected' : ''}`;
+    el.innerHTML = `
+      <div class="task-check">${task.done ? '✓' : ''}</div>
+      <div class="task-text"></div>
+      <button class="task-del">×</button>
+    `;
+    el.querySelector('.task-text').textContent = task.text;
+    el.querySelector('.task-check').addEventListener('click', e => {
+      e.stopPropagation();
+      task.done = !task.done;
+      saveTasks();
+    });
+    el.querySelector('.task-del').addEventListener('click', e => {
+      e.stopPropagation();
+      tasks = tasks.filter(t => t.id !== task.id);
+      if (selectedTaskId === task.id) selectedTaskId = null;
+      saveTasks();
+    });
+    el.addEventListener('click', () => {
+      selectedTaskId = selectedTaskId === task.id ? null : task.id;
+      localStorage.setItem('pomo_selected', selectedTaskId || '');
+      renderTasks();
+    });
+    list.appendChild(el);
+  });
+}
+
+function saveTasks() {
+  localStorage.setItem('pomo_tasks', JSON.stringify(tasks));
+  renderTasks();
+}
+
+document.getElementById('taskForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = document.getElementById('taskInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const newTask = { id: String(Date.now()), text, done: false };
+  tasks.unshift(newTask);
+  if (!selectedTaskId) selectedTaskId = newTask.id;
+  input.value = '';
+  saveTasks();
+});
+
+const modal = document.getElementById('settingsModal');
+document.getElementById('openSettings').addEventListener('click', () => {
+  document.getElementById('setWork').value = settings.work;
+  document.getElementById('setShort').value = settings.short;
+  document.getElementById('setLong').value = settings.long;
+  document.getElementById('setSound').checked = settings.sound;
+  modal.classList.add('open');
+});
+
+document.getElementById('closeSettings').addEventListener('click', () => modal.classList.remove('open'));
+
+document.getElementById('saveSettings').addEventListener('click', () => {
+  settings.work = Math.max(1, parseInt(document.getElementById('setWork').value) || 25);
+  settings.short = Math.max(1, parseInt(document.getElementById('setShort').value) || 5);
+  settings.long = Math.max(1, parseInt(document.getElementById('setLong').value) || 15);
+  settings.sound = document.getElementById('setSound').checked;
+  localStorage.setItem('pomo_settings', JSON.stringify(settings));
+  modal.classList.remove('open');
+  switchMode(mode);
+});
+
+document.getElementById('todayCount').textContent = getTodayStats();
+renderTasks();
+updateUI();
+</script>
+</body>
+</html>

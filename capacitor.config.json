@@ -1,0 +1,8 @@
+{
+  "appId": "com.pablo.pomodoro",
+  "appName": "Помодоро",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0f172a"
+  }
+}
